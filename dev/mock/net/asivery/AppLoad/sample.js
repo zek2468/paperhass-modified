@@ -11,6 +11,7 @@ var layout = { title: "Tablet", views: [
     { type: "button", entity: null, name: "Movie night", action: { kind: "call", domain: "scene", service: "turn_on", data: null, target: { entity_id: "scene.movie" } } },
     { type: "button", entity: "lock.front_door", name: "Front door", action: { kind: "toggle" } },
     { type: "calendar", title: "Next up", entities: ["calendar.family"] },
+    { type: "weather", entity: "weather.home", name: null },
     { type: "unsupported", card_type: "custom:mushroom-chips-card", title: null } ] },
   { title: "Garden", cards: [ { type: "tile", entity: "switch.garden_lights", name: null } ] } ] }
 var states = {
@@ -23,12 +24,20 @@ var states = {
   "sensor.outside_temperature": { s: "6.43", n: "Outside", u: "°C" },
   "sensor.outside_humidity": { s: "87", n: "Humidity", u: "%" },
   "sensor.wind": { s: "14.2", n: "Wind", u: "km/h" },
+  "weather.home": { s: "sunny", n: "Home weather", a: { temperature: 55, temperature_unit: "°F" } },
   "lock.front_door": { s: "locked", n: "Front door" },
   "switch.garden_lights": { s: "off", n: "Garden lights" },
   "calendar.family": { s: "off", n: "Family", a: { message: "Dentist", start_time: "2026-12-08 09:00:00" } }
 }
 var settings = { dashboard: "tablet", calendars: ["calendar.family"], writable: ["calendar.family"], config_path: "/home/root/.config/paperhass/config.toml", version: "0.3.1", house_config: "", house_configs: ["thuis", "dashboard"], house_config_used: "thuis",
   available: [ { id: "calendar.family", name: "Family", can_create: true }, { id: "calendar.work", name: "Work", can_create: false }, { id: "calendar.holidays_be", name: "Holidays in Belgium", can_create: false } ] }
+var weather = { "weather.home": { unit: "°F", high: 56, low: 45, error: "", hourly: [
+  { time: "5:00 PM", condition: "sunny", temperature: 56 },
+  { time: "6:00 PM", condition: "clear-night", temperature: 52 },
+  { time: "7:00 PM", condition: "clear-night", temperature: 49 },
+  { time: "8:00 PM", condition: "clear-night", temperature: 46 },
+  { time: "9:00 PM", condition: "cloudy", temperature: 45 }
+] } }
 function iso(base, dayOffset, h, m) { var d = new Date(base); d.setDate(d.getDate() + dayOffset); d.setHours(h, m, 0, 0); return d.toISOString() }
 function ymd(base, off) { var d = new Date(base); d.setDate(d.getDate() + off); return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2) }
 function events(start) { var b = new Date(start); return [

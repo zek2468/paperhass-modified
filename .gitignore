@@ -4,3 +4,4 @@ shots/
 dev/__pycache__/
 *.zip
 config.toml
+app/.DS_Store

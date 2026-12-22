@@ -384,6 +384,30 @@ pub fn entities(layout: &Layout) -> HashSet<String> {
     out
 }
 
+/// Weather entities in the layout, including nested cards.
+pub fn weather_entities(layout: &Layout) -> HashSet<String> {
+    fn collect_weather(card: &Card, out: &mut HashSet<String>) {
+        match card {
+            Card::Weather { entity, .. } => {
+                out.insert(entity.clone());
+            }
+            Card::Stack { cards, .. } | Card::Grid { cards, .. } => {
+                for card in cards {
+                    collect_weather(card, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = HashSet::new();
+    for view in &layout.views {
+        for card in &view.cards {
+            collect_weather(card, &mut out);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,6 +416,25 @@ mod tests {
     fn fixture(name: &str) -> Value {
         let p = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn weather_entities_include_nested_cards_without_duplicates() {
+        let layout = convert(&json!({"views": [{"cards": [
+            {"type": "weather-forecast", "entity": "weather.home"},
+            {"type": "vertical-stack", "cards": [
+                {"type": "weather-forecast", "entity": "weather.home"},
+                {"type": "grid", "cards": [
+                    {"type": "weather-forecast", "entity": "weather.garden"}
+                ]}
+            ]},
+            {"type": "sensor", "entity": "weather.not_a_forecast"}
+        ]}]}))
+        .unwrap();
+        assert_eq!(
+            weather_entities(&layout),
+            HashSet::from(["weather.home".to_string(), "weather.garden".to_string()])
+        );
     }
 
     #[test]

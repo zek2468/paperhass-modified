@@ -24,3 +24,4 @@ pub const B_ERROR: u32 = 106; // {"message"}
 pub const B_HOME: u32 = 107; // {"section": name, "data": …} home model, one section per message
 pub const B_FORECAST: u32 = 108; // [{"day","icon","text","max","min"}]
 pub const B_AGENDA: u32 = 109; // [{"label","events":[{"time","summary","calendar","style","location"}]}]
+pub const B_WEATHER: u32 = 110; // {entity_id: {"hourly": [...], "high", "low", "unit", "error"}}

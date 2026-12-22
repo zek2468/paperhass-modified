@@ -1,8 +1,6 @@
 <RCC>
     <qresource>
         <file>fonts/mdi.ttf</file>
-        <file>ui/Mdi.js</file>
-        <file>ui/Util.js</file>
         <file>ui/cards/ButtonCard.qml</file>
         <file>ui/cards/CalendarCard.qml</file>
         <file>ui/cards/CardLoader.qml</file>
@@ -16,6 +14,7 @@
         <file>ui/cards/ThermostatCard.qml</file>
         <file>ui/cards/TileCard.qml</file>
         <file>ui/cards/UnsupportedCard.qml</file>
+        <file>ui/cards/WeatherCard.qml</file>
         <file>ui/components/Btn.qml</file>
         <file>ui/components/CardFrame.qml</file>
         <file>ui/components/EntityRow.qml</file>
@@ -23,19 +22,15 @@
         <file>ui/components/Keyboard.qml</file>
         <file>ui/components/LightPanel.qml</file>
         <file>ui/components/Pager.qml</file>
-        <file>ui/main.qml</file>
-        <file>ui/pages/CalendarPage.qml</file>
-        <file>ui/pages/DashboardPage.qml</file>
-        <file>ui/pages/EventForm.qml</file>
-        <file>ui/pages/SettingsPage.qml</file>
-        <file>ui/pages/SetupHelp.qml</file>
         <file>ui/design/Card.qml</file>
         <file>ui/design/ClimateRow.qml</file>
+        <file>ui/design/DesignShell.qml</file>
         <file>ui/design/DeviceTile.qml</file>
         <file>ui/design/EnergieTab.qml</file>
         <file>ui/design/EnergyStrip.qml</file>
         <file>ui/design/FactList.qml</file>
         <file>ui/design/Header.qml</file>
+        <file>ui/design/HomeTab.qml</file>
         <file>ui/design/Icon.qml</file>
         <file>ui/design/IconButton.qml</file>
         <file>ui/design/KamersTab.qml</file>
@@ -47,10 +42,16 @@
         <file>ui/design/RoomSheet.qml</file>
         <file>ui/design/SnelGrid.qml</file>
         <file>ui/design/TabBar.qml</file>
-        <file>ui/design/DesignShell.qml</file>
-        <file>ui/design/HomeTab.qml</file>
         <file>ui/design/Tr.js</file>
         <file>ui/design/VeiligheidTab.qml</file>
         <file>ui/design/WeatherAgenda.qml</file>
+        <file>ui/main.qml</file>
+        <file>ui/Mdi.js</file>
+        <file>ui/pages/CalendarPage.qml</file>
+        <file>ui/pages/DashboardPage.qml</file>
+        <file>ui/pages/EventForm.qml</file>
+        <file>ui/pages/SettingsPage.qml</file>
+        <file>ui/pages/SetupHelp.qml</file>
+        <file>ui/Util.js</file>
     </qresource>
 </RCC>

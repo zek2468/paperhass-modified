@@ -1,7 +1,7 @@
 import QtQuick
 import "../Util.js" as U
 
-// Sensor, gauge, entity and weather cards: name + big value.
+// Sensor, gauge and entity cards: name + big value.
 Rectangle {
     id: c
     property var card
@@ -17,7 +17,7 @@ Rectangle {
         Text { width: parent.width; elide: Text.ElideRight; text: U.name(c.entity, c.card ? c.card.name : "", c.s); font.pixelSize: app.fontS; color: app.grey }
         Text {
             width: parent.width; elide: Text.ElideRight
-            text: c.card && c.card.type === "weather" ? U.weather(c.s) : U.display(c.entity, c.s)
+            text: U.display(c.entity, c.s)
             font.pixelSize: app.fontL; font.bold: true
         }
     }

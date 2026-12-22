@@ -51,6 +51,8 @@ Change the integration's options, tap ↻ on the tablet, and the tablet follows.
 
 - **Dashboard** – reads a Lovelace dashboard (`lovelace/config`) and draws the cards it knows as native QML tiles.
   Unknown cards show as "not supported", so the layout keeps its shape.
+- **Weather** – classic weather cards show current conditions and up to seven hourly forecasts, plus today's high and
+  low when available. Hourly forecasts require support from the selected weather integration.
 - **Control** – tap a tile to toggle it. Hold a light for brightness steps. Thermostat with − / +. Buttons run their
   `tap_action` (toggle or `perform-action`).
 - **Calendar** – day, week and month agenda from HA `calendar.*` entities (the week starts on Monday or Sunday, in Settings). Add events (timed or all-day) to the calendars

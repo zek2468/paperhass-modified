@@ -27,7 +27,7 @@ fn state(id: &str, s: &str) -> Value {
 
 /// Fake HA. Reports every call_service to `calls`. Sends one state_changed after the first toggle.
 async fn fake_ha(listener: TcpListener, calls: mpsc::UnboundedSender<Value>) {
-    fake_ha_with(listener, calls, None, None).await
+    fake_ha_with(listener, calls, None, None, false).await
 }
 
 /// Accept connections all the time: plain HTTP GETs for the house config files (like HA's static
@@ -73,7 +73,9 @@ async fn accept_ws(
 fn house_answer(m: &Value) -> Option<Value> {
     Some(match m["type"].as_str()? {
         "auth/current_user" => json!({"id": "u1", "name": "Alex"}),
-        "get_config" => json!({"time_zone": "Europe/Brussels"}),
+        "get_config" => {
+            json!({"time_zone": "Europe/Brussels", "unit_system": {"temperature": "°F"}})
+        }
         "config/area_registry/list" => json!([
             {"area_id": "kitchen", "name": "Keuken", "icon": "mdi:chef-hat", "floor_id": "main_floor"},
             {"area_id": "bedroom", "name": "Slaapkamer", "icon": "mdi:bed", "floor_id": "upstairs"}]),
@@ -93,6 +95,7 @@ async fn fake_ha_with(
     calls: mpsc::UnboundedSender<Value>,
     panel: Option<&'static str>,
     own: Option<&'static str>,
+    weather_card: bool,
 ) {
     let tcp = accept_ws(listener, panel, own).await;
     let ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
@@ -112,8 +115,16 @@ async fn fake_ha_with(
         .await
         .unwrap();
     let mut sub_id = 0;
-    let fixture: Value =
+    let mut fixture: Value =
         serde_json::from_str(include_str!("../tests/fixtures/lovelace_masonry.json")).unwrap();
+    if weather_card {
+        fixture["views"][0]["cards"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "type": "weather-forecast", "entity": "weather.home"
+            }));
+    }
     while let Some(Ok(Message::Text(t))) = rx.next().await {
         let m: Value = serde_json::from_str(&t).unwrap();
         if std::env::var("PAPERHASS_DEBUG").is_ok() {
@@ -140,6 +151,15 @@ async fn fake_ha_with(
             }
             "call_service" => {
                 calls.send(m.clone()).unwrap();
+                if m["domain"] == "weather" && m["service"] == "get_forecasts" {
+                    let now = chrono::Utc::now().to_rfc3339();
+                    tx.send(send(ok(json!({"response": {"weather.home": {"forecast": [
+                        {"datetime": now, "condition": "sunny", "temperature": 56, "templow": 45}
+                    ]}}}))))
+                    .await
+                    .unwrap();
+                    continue;
+                }
                 tx.send(send(ok(json!({"context": {}})))).await.unwrap();
                 if m["service"] != "toggle" {
                     continue;
@@ -268,6 +288,50 @@ async fn missing_config_reports_status() {
     assert!(s["message"].as_str().unwrap().contains("cannot read"));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn classic_weather_forecast_flow() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (calls_tx, mut calls_rx) = mpsc::unbounded_channel();
+    tokio::spawn(fake_ha_with(listener, calls_tx, None, None, true));
+
+    let dir = std::env::temp_dir().join(format!("paperhass-weather-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cfg = dir.join("config.toml");
+    std::fs::write(
+        &cfg,
+        format!("url = \"http://127.0.0.1:{port}\"\ntoken = \"secret\"\ndashboard = \"tablet\"\n"),
+    )
+    .unwrap();
+    let (a, b) = ipc::socketpair();
+    let (backend_tx, backend_rx) = ipc::start(a);
+    let (_front_tx, mut front_rx) = ipc::start(b);
+    let front = AppLoadFront(b);
+    tokio::spawn(App::new(cfg, backend_tx).run(backend_rx));
+
+    front.send(F_HELLO, "");
+    let forecast = wait_for(&mut front_rx, B_WEATHER, |v| {
+        v["weather.home"]["hourly"].is_array()
+    })
+    .await;
+    assert_eq!(forecast["weather.home"]["hourly"][0]["condition"], "sunny");
+    assert_eq!(forecast["weather.home"]["high"], 56);
+    assert_eq!(forecast["weather.home"]["low"], 45);
+    assert_eq!(forecast["weather.home"]["unit"], "°F");
+    let mut types = std::collections::HashSet::new();
+    for _ in 0..2 {
+        let call = tokio::time::timeout(Duration::from_secs(5), calls_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(call["target"]["entity_id"], "weather.home");
+        assert_eq!(call["return_response"], true);
+        types.insert(call["service_data"]["type"].as_str().unwrap().to_string());
+    }
+    assert_eq!(types, ["hourly".to_string(), "daily".to_string()].into());
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// Dashboard mode end to end: the backend downloads a custom panel file from the fake HA, runs its config,
 /// reads the registries and sends the home model; a state change updates only the changed sections.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -280,6 +344,7 @@ async fn design_mode_flow() {
         calls_tx,
         Some(include_str!("../tests/fixtures/panel-sample.js")),
         None,
+        false,
     ));
 
     let dir = std::env::temp_dir().join(format!("paperhass-design-{}", std::process::id()));
@@ -340,6 +405,7 @@ async fn two_house_configs() {
         calls_tx,
         Some(include_str!("../tests/fixtures/panel-sample.js")),
         Some(include_str!("../tests/fixtures/dashboard-sample.js")),
+        false,
     ));
     let dir = std::env::temp_dir().join(format!("paperhass-two-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

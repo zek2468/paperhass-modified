@@ -166,7 +166,12 @@ pub fn start(fd: i32) -> (IpcSender, mpsc::UnboundedReceiver<IpcMessage>) {
 #[cfg(test)]
 pub(crate) fn socketpair() -> (i32, i32) {
     let mut fds = [0i32; 2];
-    let r = unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_SEQPACKET, 0, fds.as_mut_ptr()) };
+    // macOS lacks Unix SOCK_SEQPACKET; datagrams preserve the packet boundaries needed by tests.
+    #[cfg(target_os = "macos")]
+    let kind = libc::SOCK_DGRAM;
+    #[cfg(not(target_os = "macos"))]
+    let kind = libc::SOCK_SEQPACKET;
+    let r = unsafe { libc::socketpair(libc::AF_UNIX, kind, 0, fds.as_mut_ptr()) };
     assert_eq!(r, 0);
     (fds[0], fds[1])
 }
@@ -243,9 +248,15 @@ mod tests {
         );
         assert_eq!(rx.recv().await.unwrap().msg_type, 10);
         unsafe { libc::close(b) };
+        #[cfg(not(target_os = "macos"))]
         assert_eq!(rx.recv().await.unwrap().msg_type, MSG_SYSTEM_TERMINATE);
+        #[cfg(target_os = "macos")]
+        unsafe {
+            libc::shutdown(a, libc::SHUT_RD);
+        }
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[tokio::test]
     async fn close_gives_terminate() {
         let (a, b) = socketpair();

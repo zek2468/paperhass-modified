@@ -5,6 +5,7 @@ use crate::ha::calendar::{self, NewEvent};
 use crate::ha::lovelace::{self, Layout};
 use crate::ha::services;
 use crate::ha::states::{StateStore, CALENDAR_CREATE_EVENT};
+use crate::ha::weather;
 use crate::ha::ws::{HaClient, HaEvent};
 use crate::house::{
     config as house_cfg, feeds,
@@ -49,6 +50,9 @@ pub struct App {
     reg: Registry,
     sent: HashMap<&'static str, String>,
     last_feeds: Instant,
+    last_classic_weather: Instant,
+    classic_weather_task: Option<tokio::task::JoinHandle<()>>,
+    ha_config: Value,
     state: &'static str,
     message: String,
     last_update_ms: u64,
@@ -101,6 +105,9 @@ impl App {
             reg: Registry::default(),
             sent: HashMap::new(),
             last_feeds: now,
+            last_classic_weather: now,
+            classic_weather_task: None,
+            ha_config: Value::Null,
         }
     }
 
@@ -165,6 +172,9 @@ impl App {
     }
 
     fn drop_client(&mut self, reason: &str) {
+        if let Some(task) = self.classic_weather_task.take() {
+            task.abort();
+        }
         if let Some(c) = self.client.take() {
             c.close();
             self.set_status("disconnected", reason.to_string());
@@ -212,6 +222,13 @@ impl App {
             .await?;
         let states = client.command(json!({"type": "get_states"})).await?;
         self.store.load(&states);
+        self.ha_config = match client.command(json!({"type": "get_config"})).await {
+            Ok(config) => config,
+            Err(e) => {
+                eprintln!("[weather] could not get HA configuration: {e:#}");
+                Value::Null
+            }
+        };
         if let Err(e) = self.load_house(&client, &cfg).await {
             eprintln!("[house] not available: {e:#}");
             self.house = None;
@@ -233,6 +250,7 @@ impl App {
             Err(e) => self.layout_error = Some(dashboard_error(&cfg.dashboard, &e.to_string())),
         }
         self.send_layout();
+        self.load_classic_weather();
         self.flush();
         self.set_status("connected", String::new());
         self.send_settings();
@@ -242,7 +260,6 @@ impl App {
     /// Dashboard mode: registries, the user, HA time zone and the house config.
     async fn load_house(&mut self, client: &HaClient, cfg: &Config) -> anyhow::Result<()> {
         let user = client.command(json!({"type": "auth/current_user"})).await?;
-        let ha_cfg = client.command(json!({"type": "get_config"})).await?;
         let areas = client
             .command(json!({"type": "config/area_registry/list"}))
             .await?;
@@ -258,7 +275,7 @@ impl App {
             .await?;
         let mut reg = Registry::load(&areas, &floors, &devices, &entities);
         reg.user_id = user["id"].as_str().unwrap_or("").to_string();
-        reg.time_zone = ha_cfg["time_zone"]
+        reg.time_zone = self.ha_config["time_zone"]
             .as_str()
             .unwrap_or("Europe/Brussels")
             .to_string();
@@ -360,6 +377,7 @@ impl App {
                             &feeds::forecast(&t, &r, &weather, &tz, Utc::now()),
                         );
                     }
+
                     Err(e) => eprintln!("[house] forecast: {e:#}"),
                 }
             }
@@ -384,6 +402,75 @@ impl App {
                 }
             }
         });
+    }
+
+    /// Fetch classic weather cards independently of the optional Dashboard house config.
+    fn load_classic_weather(&mut self) {
+        if let Some(task) = self.classic_weather_task.take() {
+            task.abort();
+        }
+        self.last_classic_weather = Instant::now();
+        if self.house.is_some() {
+            return;
+        }
+        let (Some(layout), Some(client)) = (&self.layout, self.client.clone()) else {
+            return;
+        };
+        let entities = lovelace::weather_entities(layout);
+        if entities.is_empty() {
+            return;
+        }
+        let tz = match self.ha_config["time_zone"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+        {
+            Some(tz) => tz,
+            None => {
+                eprintln!("[weather] missing or invalid HA time zone; using UTC");
+                chrono_tz::UTC
+            }
+        };
+        let unit = self.ha_config["unit_system"]["temperature"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let ipc = self.ipc.clone();
+        self.classic_weather_task = Some(tokio::spawn(async move {
+            let mut forecasts = serde_json::Map::new();
+            for entity in entities {
+                let command = |kind| {
+                    services::call_service(
+                        "weather",
+                        "get_forecasts",
+                        json!({"type": kind}),
+                        json!({"entity_id": entity}),
+                        true,
+                    )
+                };
+                let (hourly, daily) = tokio::join!(
+                    client.command(command("hourly")),
+                    client.command(command("daily")),
+                );
+                if let Err(e) = &hourly {
+                    eprintln!("[weather] {entity} hourly forecast: {e:#}");
+                }
+                if let Err(e) = &daily {
+                    eprintln!("[weather] {entity} daily forecast: {e:#}");
+                }
+                forecasts.insert(
+                    entity.clone(),
+                    weather::forecast(
+                        hourly.as_ref().ok(),
+                        daily.as_ref().ok(),
+                        &entity,
+                        tz,
+                        &unit,
+                        Utc::now(),
+                    ),
+                );
+            }
+            let _ = ipc.send_json(B_WEATHER, &Value::Object(forecasts));
+        }));
     }
 
     /// Vacuum: set the cleaning mode, then clean a room (segments) or the whole house. Same as the panel.
@@ -539,6 +626,12 @@ impl App {
         {
             self.load_feeds();
         }
+        if self.house.is_none()
+            && self.client.is_some()
+            && self.last_classic_weather.elapsed() >= FEEDS_EVERY
+        {
+            self.load_classic_weather();
+        }
         if let Some(c) = self.client.clone() {
             if self.last_ping.elapsed() >= PING_EVERY {
                 self.last_ping = Instant::now();
@@ -648,6 +741,8 @@ impl App {
                     self.sent.clear();
                     self.send_home();
                     self.load_feeds();
+                } else if self.layout.is_some() && self.client.is_some() {
+                    self.load_classic_weather();
                 }
                 if self.client.is_none() && self.cfg.is_some() {
                     self.next_attempt = Instant::now();

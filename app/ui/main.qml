@@ -44,6 +44,7 @@ Rectangle {
     property string calendarMode: "day"        // Agenda: day, week or month
     property var calResult: null
     property var forecast: []
+    property var weatherForecasts: ({})
     property var agenda: []
     property bool useOwnKeyboard: true
     // The reMarkable keyboard is always drawn in portrait and does not know about our turned UI,
@@ -140,6 +141,7 @@ Rectangle {
             case U.B_HOME: if (v.section in home) home[v.section] = v.data; break
             case U.B_FORECAST: app.forecast = v || []; break
             case U.B_AGENDA: app.agenda = v || []; break
+            case U.B_WEATHER: app.weatherForecasts = v || ({}); break
             }
         }
     }
@@ -186,8 +188,8 @@ Rectangle {
                 Row {
                     anchors { right: parent.right; rightMargin: app.pad; verticalCenter: parent.verticalCenter }
                     spacing: app.gap / 2
-                    Btn { text: "↻"; width: app.target; onClicked: app.send(U.F_REFRESH) }
-                    Btn { text: "✕"; width: app.target; onClicked: app.close() }
+                    Btn { icon: "mdi:refresh"; width: app.target; onClicked: app.send(U.F_REFRESH) }
+                    Btn { icon: "mdi:close"; width: app.target; onClicked: app.close() }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: app.ink }
             }

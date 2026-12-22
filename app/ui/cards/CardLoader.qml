@@ -6,7 +6,7 @@ Loader {
     property var card: null
     readonly property var files: ({
         entities: "EntitiesCard.qml", glance: "GlanceCard.qml", tile: "TileCard.qml", button: "ButtonCard.qml",
-        light: "TileCard.qml", sensor: "SensorCard.qml", thermostat: "ThermostatCard.qml", weather: "SensorCard.qml",
+        light: "TileCard.qml", sensor: "SensorCard.qml", thermostat: "ThermostatCard.qml", weather: "WeatherCard.qml",
         calendar: "CalendarCard.qml", heading: "HeadingCard.qml", markdown: "MarkdownCard.qml",
         stack: "StackCard.qml", grid: "GridCard.qml", unsupported: "UnsupportedCard.qml"
     })

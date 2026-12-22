@@ -5,7 +5,7 @@
 var F_HELLO = 1, F_REFRESH = 2, F_TOGGLE = 10, F_CALL = 11, F_CAL_RANGE = 20, F_CAL_CREATE = 21,
     F_GET_SETTINGS = 30, F_SAVE_SETTINGS = 31, F_ROBOT = 40, F_FEEDS = 41;
 var B_STATUS = 100, B_LAYOUT = 101, B_STATES = 102, B_CAL_EVENTS = 103, B_CAL_RESULT = 104,
-    B_SETTINGS = 105, B_ERROR = 106, B_HOME = 107, B_FORECAST = 108, B_AGENDA = 109;
+    B_SETTINGS = 105, B_ERROR = 106, B_HOME = 107, B_FORECAST = 108, B_AGENDA = 109, B_WEATHER = 110;
 
 var TAPPABLE = ["light", "switch", "fan", "input_boolean", "automation", "siren", "humidifier",
     "media_player", "cover", "scene", "script", "button", "input_button", "lock", "valve", "vacuum"];
@@ -59,6 +59,16 @@ function weather(st) {
     var cond = st.s.replace(/-/g, " ");
     var t = st.a && st.a.temperature !== undefined ? roundNum(String(st.a.temperature)) + " °C · " : "";
     return t + cond.charAt(0).toUpperCase() + cond.slice(1);
+}
+
+function weatherIcon(condition) {
+    var icons = {
+        "clear-night": "night", cloudy: "cloudy", fog: "fog", hail: "hail",
+        lightning: "lightning", "lightning-rainy": "lightning-rainy", partlycloudy: "partly-cloudy",
+        pouring: "pouring", rainy: "rainy", snowy: "snowy", "snowy-rainy": "snowy-rainy",
+        sunny: "sunny", windy: "windy", "windy-variant": "windy-variant", exceptional: "cloudy-alert"
+    };
+    return "mdi:weather-" + (icons[condition] || "cloudy");
 }
 
 // ---- dates (local time) ----

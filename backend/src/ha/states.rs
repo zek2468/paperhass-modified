@@ -9,6 +9,7 @@ const KEEP_ATTRS: &[&str] = &[
     "brightness",
     "current_temperature",
     "temperature",
+    "temperature_unit",
     "target_temp_step",
     "min_temp",
     "max_temp",
